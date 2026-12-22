@@ -1,9 +1,5 @@
-import OpenAI from "openai"
-
-const openai = new OpenAI({
-    apiKey: import.meta.env.VITE_OPENAI_API_KEY,
-    dangerouslyAllowBrowser: true
-})
+// No OpenAI code or API key here anymore: the browser talks to our own
+// serverless function (api/chat.js), and that function talks to OpenAI.
 
 // Grab the elements from the page
 const form = document.getElementById("prompt-form")
@@ -14,8 +10,7 @@ const langButton = document.getElementById("lang-btn")
 const titleEl = document.getElementById("title")
 const chatEl = document.getElementById("chat")
 
-// All the text on the page, in both languages.
-// "instructions" is the system message that tells the AI how to answer.
+// All the text on the page, in both languages
 const texts = {
     en: {
         title: "Ask the AI",
@@ -25,8 +20,7 @@ const texts = {
         thinking: "Thinking...",
         error: "Something went wrong: ",
         memoryCleared: "Memory cleared. Your next question starts a new conversation.",
-        switchTo: "Español", // the button shows the OTHER language
-        instructions: "Answer briefly, in a few sentences at most. Always answer in English."
+        switchTo: "Español" // the button shows the OTHER language
     },
     es: {
         title: "Pregúntale a la IA",
@@ -36,17 +30,16 @@ const texts = {
         thinking: "Pensando...",
         error: "Algo salió mal: ",
         memoryCleared: "Memoria borrada. Tu próxima pregunta inicia una nueva conversación.",
-        switchTo: "English",
-        instructions: "Responde de forma breve, en pocas oraciones como máximo. Responde siempre en español."
+        switchTo: "English"
     }
 }
 
 // Remember the chosen language even after closing the app
 let lang = localStorage.getItem("lang") || "en"
 
-// The AI's "memory": everything in this array is sent with each request
-const systemMessage = { role: "system", content: texts[lang].instructions }
-let messages = [systemMessage]
+// The AI's "memory": the questions and answers so far.
+// (The instructions/system message are added by the server.)
+let messages = []
 
 // How many questions have been answered in the current conversation.
 // After 2 (the first question + one follow-up), the memory is reset.
@@ -63,14 +56,11 @@ function applyLanguage() {
     button.textContent = t.send
     clearButton.textContent = t.clear
     langButton.textContent = t.switchTo
-    // Changing this also changes it inside "messages", so the next
-    // answer comes in the new language, even in the middle of a chat
-    systemMessage.content = t.instructions
 }
 
 // Forget the conversation and empty the chat on the page
 function resetConversation() {
-    messages = [systemMessage]
+    messages = []
     questionCount = 0
     chatEl.innerHTML = ""
 }
@@ -85,13 +75,28 @@ function addToChat(className, text) {
     return div
 }
 
+// Send the conversation to our serverless function and return the answer
+async function askAI(messages, lang) {
+    const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages, lang })
+    })
+
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) {
+        throw new Error(data.error || "Server error " + res.status)
+    }
+    return data.answer
+}
+
 applyLanguage()
 
 // Runs when the user presses "Español" / "English"
 langButton.addEventListener("click", () => {
     lang = lang === "en" ? "es" : "en"
     localStorage.setItem("lang", lang)
-    applyLanguage()
+    applyLanguage() // the next answer comes in the new language, even mid-chat
 })
 
 // Runs when the user presses "Clear"
@@ -122,14 +127,7 @@ form.addEventListener("submit", async (event) => {
     const answerEl = addToChat("assistant", t.thinking)
 
     try {
-        const response = await openai.chat.completions.create({
-            model: "gpt-6-luna",
-            messages: messages, // the whole conversation so far
-            reasoning_effort: "none", // skip hidden "thinking" so all tokens go to the answer
-            max_completion_tokens: 150
-        })
-
-        const answer = response.choices[0].message.content
+        const answer = await askAI(messages, lang)
         answerEl.textContent = answer
         messages.push({ role: "assistant", content: answer })
         questionCount++

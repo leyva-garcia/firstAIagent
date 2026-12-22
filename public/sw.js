@@ -1,6 +1,6 @@
 // Service worker: lets the app install and open even without internet.
 // Change the version number when you want phones to drop the old cache.
-const CACHE_NAME = "ask-ai-v1"
+const CACHE_NAME = "ask-ai-v2"
 
 const APP_FILES = [
     "/",
