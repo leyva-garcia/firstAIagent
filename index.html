@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <!-- Mobile: fit the screen width, and fill the whole screen on phones with a notch -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="description" content="Ask a question and get a short answer from AI.">
+    <title>Ask the AI</title>
+
+    <!-- PWA: app name, icons and colors when installed -->
+    <link rel="manifest" href="/manifest.webmanifest">
+    <meta name="theme-color" content="#222222">
+    <link rel="icon" type="image/png" href="/icons/icon-192.png">
+    <link rel="apple-touch-icon" href="/icons/icon-180.png">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Ask AI">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <main>
+        <header>
+            <h1 id="title">Ask the AI</h1>
+            <button id="lang-btn" type="button">Español</button>
+        </header>
+
+        <form id="prompt-form">
+            <input
+                id="prompt-input"
+                type="text"
+                placeholder="Type your question..."
+                aria-label="Your question"
+                autocomplete="off"
+                enterkeyhint="send"
+                required
+            >
+            <button id="submit-btn" type="submit">Send</button>
+            <button id="clear-btn" type="button">Clear</button>
+        </form>
+
+        <div id="chat" aria-live="polite"></div>
+    </main>
+
+    <script type="module" src="index.js"></script>
+</body>
+</html>
