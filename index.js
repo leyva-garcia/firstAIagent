@@ -6,6 +6,7 @@ const form = document.getElementById("prompt-form")
 const input = document.getElementById("prompt-input")
 const button = document.getElementById("submit-btn")
 const clearButton = document.getElementById("clear-btn")
+const webButton = document.getElementById("web-btn")
 const langButton = document.getElementById("lang-btn")
 const titleEl = document.getElementById("title")
 const chatEl = document.getElementById("chat")
@@ -15,9 +16,13 @@ const texts = {
     en: {
         title: "Ask the AI",
         placeholder: "Type your question...",
+        webPlaceholder: "Ask something to search on the web...",
         send: "Send",
         clear: "Clear",
+        webTitle: "Search the web for this question",
         thinking: "Thinking...",
+        searching: "Searching the web...",
+        sources: "Sources:",
         error: "Something went wrong: ",
         memoryCleared: "Memory cleared. Your next question starts a new conversation.",
         switchTo: "Español" // the button shows the OTHER language
@@ -25,9 +30,13 @@ const texts = {
     es: {
         title: "Pregúntale a la IA",
         placeholder: "Escribe tu pregunta...",
+        webPlaceholder: "Pregunta algo para buscar en la web...",
         send: "Enviar",
         clear: "Borrar",
+        webTitle: "Buscar en la web para esta pregunta",
         thinking: "Pensando...",
+        searching: "Buscando en la web...",
+        sources: "Fuentes:",
         error: "Algo salió mal: ",
         memoryCleared: "Memoria borrada. Tu próxima pregunta inicia una nueva conversación.",
         switchTo: "English"
@@ -36,6 +45,9 @@ const texts = {
 
 // Remember the chosen language even after closing the app
 let lang = localStorage.getItem("lang") || "en"
+
+// Web search is OFF until the user turns it on (it costs more per question)
+let webSearch = false
 
 // The AI's "memory": the questions and answers so far.
 // (The instructions/system message are added by the server.)
@@ -52,9 +64,10 @@ function applyLanguage() {
     document.documentElement.lang = lang
     document.title = t.title
     titleEl.textContent = t.title
-    input.placeholder = t.placeholder
+    input.placeholder = webSearch ? t.webPlaceholder : t.placeholder
     button.textContent = t.send
     clearButton.textContent = t.clear
+    webButton.title = t.webTitle
     langButton.textContent = t.switchTo
 }
 
@@ -75,19 +88,41 @@ function addToChat(className, text) {
     return div
 }
 
-// Send the conversation to our serverless function and return the answer
-async function askAI(messages, lang) {
+// Add a "Sources:" list of clickable links inside an answer bubble
+function addSources(answerEl, sources) {
+    if (!sources || sources.length === 0) return
+
+    const box = document.createElement("div")
+    box.className = "sources"
+    box.textContent = texts[lang].sources
+
+    for (const source of sources) {
+        const link = document.createElement("a")
+        link.href = source.url
+        link.target = "_blank"           // open in a new tab
+        link.rel = "noopener noreferrer" // the other site can't control our page
+        // show the page title, or just the website name if there's no title
+        link.textContent = source.title || new URL(source.url).hostname
+        box.appendChild(link)
+    }
+
+    answerEl.appendChild(box)
+    box.scrollIntoView({ behavior: "smooth", block: "end" })
+}
+
+// Send the conversation to our serverless function and return its reply
+async function askAI(messages, lang, webSearch) {
     const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages, lang })
+        body: JSON.stringify({ messages, lang, webSearch })
     })
 
     const data = await res.json().catch(() => ({}))
     if (!res.ok) {
         throw new Error(data.error || "Server error " + res.status)
     }
-    return data.answer
+    return data // { answer, sources }
 }
 
 applyLanguage()
@@ -97,6 +132,14 @@ langButton.addEventListener("click", () => {
     lang = lang === "en" ? "es" : "en"
     localStorage.setItem("lang", lang)
     applyLanguage() // the next answer comes in the new language, even mid-chat
+})
+
+// Runs when the user presses "🌐 Web": turns web search on or off
+webButton.addEventListener("click", () => {
+    webSearch = !webSearch
+    webButton.setAttribute("aria-pressed", webSearch) // used by the CSS to color the button
+    applyLanguage() // update the input's hint text
+    input.focus()
 })
 
 // Runs when the user presses "Clear"
@@ -124,11 +167,12 @@ form.addEventListener("submit", async (event) => {
 
     addToChat("user", prompt)
     messages.push({ role: "user", content: prompt })
-    const answerEl = addToChat("assistant", t.thinking)
+    const answerEl = addToChat("assistant", webSearch ? t.searching : t.thinking)
 
     try {
-        const answer = await askAI(messages, lang)
+        const { answer, sources } = await askAI(messages, lang, webSearch)
         answerEl.textContent = answer
+        addSources(answerEl, sources)
         messages.push({ role: "assistant", content: answer })
         questionCount++
 

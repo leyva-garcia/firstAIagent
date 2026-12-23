@@ -58,9 +58,34 @@ button {
 }
 
 #clear-btn,
-#lang-btn {
+#lang-btn,
+#web-btn {
     background: #ddd;
     color: #222;
+}
+
+/* "🌐 Web" when it's ON: blue, so it's obvious searches will happen */
+#web-btn[aria-pressed="true"] {
+    background: #1a73e8;
+    color: white;
+}
+
+/* Links under a web answer */
+.sources {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid #eee;
+    font-size: 14px;
+    color: #777;
+    white-space: normal;
+}
+
+.sources a {
+    color: #1a73e8;
+    overflow-wrap: anywhere;
 }
 
 button:disabled {
@@ -110,6 +135,7 @@ button:disabled {
     }
 
     #submit-btn,
+    #web-btn,
     #clear-btn {
         flex: 1;
     }
